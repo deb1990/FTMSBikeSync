@@ -48,6 +48,7 @@ class FTMSDataField extends WatchUi.DataField {
     var _fitCadence;
     var _fitPower;
     var _fitLevel;
+    var _fitDistance;
 
     // Session summary developer fields
     var _fitAvgSpeed;
@@ -80,44 +81,55 @@ class FTMSDataField extends WatchUi.DataField {
         DataField.initialize();
         _ble = USE_MOCK_DATA ? new FTMSMockDelegate() : new FTMSBleDelegate();
 
+        // IMPORTANT — for Garmin Connect to merge a developer field into its
+        // native data (:nativeNum), the value must be in the NATIVE FIT units
+        // (m/s, m, rpm, W) and use a compatible type. Native record fields:
+        //   5 distance (m), 6 speed (m/s), 4 cadence (rpm), 7 power (W),
+        //   10 resistance. Native session fields: 9 total_distance (m),
+        //   14 avg_speed (m/s), 18 avg_cadence, 20 avg_power, 21 max_power.
+
         // --- Per-record fields ---
         _fitSpeed = createField(
-            "Speed", 1, FitContributor.DATA_TYPE_FLOAT,
-            { :nativeNum => 6, :mesgType => FitContributor.MESG_TYPE_RECORD, :units => "mph or kph" }
+            "speed", 1, FitContributor.DATA_TYPE_FLOAT,
+            { :nativeNum => 6, :mesgType => FitContributor.MESG_TYPE_RECORD, :units => "m/s" }
         );
         _fitCadence = createField(
-            "Cad", 2, FitContributor.DATA_TYPE_UINT8,
-            { :mesgType => FitContributor.MESG_TYPE_RECORD, :units => "rpm" }
+            "cadence", 2, FitContributor.DATA_TYPE_UINT8,
+            { :nativeNum => 4, :mesgType => FitContributor.MESG_TYPE_RECORD, :units => "rpm" }
         );
         _fitPower = createField(
-            "Pwr", 4, FitContributor.DATA_TYPE_SINT16,
-            { :nativeNum => 7, :mesgType => FitContributor.MESG_TYPE_RECORD, :units => "w", :displayInChart => true }
+            "power", 4, FitContributor.DATA_TYPE_UINT16,
+            { :nativeNum => 7, :mesgType => FitContributor.MESG_TYPE_RECORD, :units => "W" }
         );
         _fitLevel = createField(
-            "Level", 3, FitContributor.DATA_TYPE_UINT8,
-            { :nativeNum => 10, :mesgType => FitContributor.MESG_TYPE_RECORD, :units => "number", :displayInChart => true }
+            "resistance", 3, FitContributor.DATA_TYPE_UINT8,
+            { :nativeNum => 10, :mesgType => FitContributor.MESG_TYPE_RECORD, :units => "" }
+        );
+        _fitDistance = createField(
+            "distance", 5, FitContributor.DATA_TYPE_FLOAT,
+            { :nativeNum => 5, :mesgType => FitContributor.MESG_TYPE_RECORD, :units => "m" }
         );
 
         // --- Session summary fields ---
         _fitAvgSpeed = createField(
-            "AvgSpd", 11, FitContributor.DATA_TYPE_FLOAT,
-            { :nativeNum => 14, :mesgType => FitContributor.MESG_TYPE_SESSION, :units => "mph or kph" }
+            "avg_speed", 11, FitContributor.DATA_TYPE_FLOAT,
+            { :nativeNum => 14, :mesgType => FitContributor.MESG_TYPE_SESSION, :units => "m/s" }
         );
         _fitAvgPower = createField(
-            "AvgPwr", 12, FitContributor.DATA_TYPE_UINT16,
-            { :nativeNum => 20, :mesgType => FitContributor.MESG_TYPE_SESSION, :units => "w" }
+            "avg_power", 12, FitContributor.DATA_TYPE_UINT16,
+            { :nativeNum => 20, :mesgType => FitContributor.MESG_TYPE_SESSION, :units => "W" }
         );
         _fitPeakPower = createField(
-            "PkPower", 13, FitContributor.DATA_TYPE_UINT16,
-            { :mesgType => FitContributor.MESG_TYPE_SESSION, :units => "W" }
+            "max_power", 13, FitContributor.DATA_TYPE_UINT16,
+            { :nativeNum => 21, :mesgType => FitContributor.MESG_TYPE_SESSION, :units => "W" }
         );
         _fitAvgCadence = createField(
-            "AvgCad", 14, FitContributor.DATA_TYPE_UINT16,
+            "avg_cadence", 14, FitContributor.DATA_TYPE_UINT8,
             { :nativeNum => 18, :mesgType => FitContributor.MESG_TYPE_SESSION, :units => "rpm" }
         );
         _fitTotalDist = createField(
-            "Dist", 15, FitContributor.DATA_TYPE_FLOAT,
-            { :mesgType => FitContributor.MESG_TYPE_SESSION, :units => "mi or km" }
+            "total_distance", 15, FitContributor.DATA_TYPE_FLOAT,
+            { :nativeNum => 9, :mesgType => FitContributor.MESG_TYPE_SESSION, :units => "m" }
         );
     }
 
@@ -292,8 +304,9 @@ class FTMSDataField extends WatchUi.DataField {
         var distanceM  = _distanceM();
         var powerW     = _ble.powerW;
 
-        // --- Per-record fields ---
-        _fitSpeed.setData(speedKph);
+        // --- Per-record fields (native FIT units: m/s, m) ---
+        _fitSpeed.setData(speedKph / 3.6f);
+        _fitDistance.setData(distanceM);
 
         // Store cadence as uint8 rpm to match native field 4 format
         var cadenceInt = Math.round(cadenceRpm).toNumber();
@@ -302,8 +315,8 @@ class FTMSDataField extends WatchUi.DataField {
         _fitCadence.setData(cadenceInt);
 
         var powerInt = powerW;
-        if (powerInt < -32768) { powerInt = -32768; }
-        if (powerInt > 32767)  { powerInt = 32767; }
+        if (powerInt < 0)     { powerInt = 0; }
+        if (powerInt > 65534) { powerInt = 65534; }
         _fitPower.setData(powerInt);
 
         var level = _ble.resistanceLevel;
@@ -322,13 +335,13 @@ class FTMSDataField extends WatchUi.DataField {
 
         // --- Session summary fields ---
         if (_sampleCount > 0) {
-            _fitAvgSpeed.setData(_sumSpeedKph / _sampleCount);
+            _fitAvgSpeed.setData((_sumSpeedKph / _sampleCount) / 3.6f);
             _fitAvgPower.setData((_sumPowerW / _sampleCount).toNumber());
             _fitPeakPower.setData(_peakPowerW);
             _fitAvgCadence.setData(Math.round(_sumCadence / _sampleCount).toNumber());
         }
         if (distanceM > 0) {
-            _fitTotalDist.setData(distanceM / 1000.0f);
+            _fitTotalDist.setData(distanceM);
         }
 
     }
