@@ -8,7 +8,7 @@
             chartTitle="@Strings.FitSpeedLabel"
             fillColor="0x0055FF"
             sortOrder="1"
-            precision="1"
+            precision="2"
             dataLabel="@Strings.FitSpeedLabel"
             unitLabel="@Strings.FitSpeedUnits" />
 
@@ -38,6 +38,13 @@
             precision="0"
             dataLabel="@Strings.FitPowerLabel"
             unitLabel="@Strings.FitPowerUnits" />
+
+        <fitField id="5"
+            displayInChart="false"
+            sortOrder="5"
+            precision="0"
+            dataLabel="@Strings.FitDistanceLabel"
+            unitLabel="@Strings.FitDistanceUnits" />
 
         <!-- Session summary fields -->
         <fitField id="11"
@@ -71,7 +78,7 @@
         <fitField id="15"
             displayInActivitySummary="true"
             sortOrder="15"
-            precision="2"
+            precision="0"
             dataLabel="@Strings.FitDistanceLabel"
             unitLabel="@Strings.FitDistanceUnits" />
 
