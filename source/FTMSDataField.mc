@@ -22,6 +22,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.UserProfile;
+import Toybox.System;
 
 // -----------------------------------------------------------------------
 // Set USE_MOCK_DATA = true to test UI in the simulator (no BLE needed).
@@ -168,9 +169,13 @@ class FTMSDataField extends WatchUi.DataField {
 
         _drawHrRow(dc, w, mid, div1);
         _drawDivider(dc, w, div1);
+        var imperial = System.getDeviceSettings().distanceUnits == System.UNIT_STATUTE;
+        var distKm = _distanceM() / 1000.0f;
         _drawTwoColRow(dc, colL, colR, div1, div2,
-            "DIST (km)",  (_distanceM() / 1000.0f).format("%.2f"),
-            "SPD (km/h)", _ble.speedKph.format("%.1f"));
+            imperial ? "DIST (mi)" : "DIST (km)",
+            (imperial ? distKm * 0.621371f : distKm).format("%.2f"),
+            imperial ? "SPD (mph)" : "SPD (km/h)",
+            (imperial ? _ble.speedKph * 0.621371f : _ble.speedKph).format("%.1f"));
         _drawDivider(dc, w, div2);
         _drawTwoColRow(dc, colL, colR, div2, div3,
             "PWR (W)",   _ble.powerW.toString(),
